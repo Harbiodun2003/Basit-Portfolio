@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth"><head><script data-bard-client-injected="true">
+  document.addEventListener('input', (event) => {
+    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
+      const clonedDoc = document.cloneNode(true);
+      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
+      injectedScripts.forEach(el => el.remove());
+      window.parent.postMessage({
+        type: 'inlineEdit',
+        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
+      }, '*');
+    }
+  });
+</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const SCROLL_KEYS = new Set([
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End',
+  ]);
+  const HORIZONTAL_KEYS = new Set(['ArrowLeft', 'ArrowRight']);
+
+  function isTextEntryTarget(target) {
+    if (!target) return false;
+    const tagName = target.tagName;
+    return tagName === 'INPUT' || tagName === 'TEXTAREA' ||
+        tagName === 'SELECT' || target.isContentEditable === true;
+  }
+
+  // An element absorbs the key only if it both overflows on the axis being
+  // scrolled and is configured to scroll on that axis. The cheap dimension
+  // test runs first because getComputedStyle forces a style recalc, and this
+  // runs on every keypress. Each axis is read from its own longhand: the
+  // 'overflow' shorthand serializes as two values when the axes differ, which
+  // is the common 'overflow-x: hidden; overflow-y: auto' pane.
+  function canScroll(node, horizontal) {
+    const overflows = horizontal ? node.scrollWidth > node.clientWidth
+                                 : node.scrollHeight > node.clientHeight;
+    if (!overflows) return false;
+    const style = window.getComputedStyle(node);
+    const overflow = horizontal ? style.overflowX : style.overflowY;
+    return overflow === 'auto' || overflow === 'scroll';
+  }
+
+  // Walks up from the event target so nested scrollers keep their behavior.
+  // <body> is included because pages that pin the root height make it the
+  // scroll container.
+  function hasScrollableAncestor(target, horizontal) {
+    let node = target;
+    while (node && node !== document.documentElement) {
+      if (canScroll(node, horizontal)) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+
+  function rootCanScroll(horizontal) {
+    const scroller = document.scrollingElement || document.documentElement;
+    if (!scroller) return false;
+    // Tolerate a pixel of rounding so subpixel layouts do not look scrollable.
+    return horizontal ? scroller.scrollWidth > window.innerWidth + 1
+                      : scroller.scrollHeight > window.innerHeight + 1;
+  }
+
+  window.addEventListener('keydown', function(event) {
+    if (!SCROLL_KEYS.has(event.key)) return;
+    if (event.defaultPrevented) return;
+    // Alt and Meta turn arrows into browser history navigation, and Ctrl is
+    // reserved for shortcuts, so none of them are scroll intent.
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+
+    const target = event.target;
+    if (isTextEntryTarget(target)) return;
+
+    // Anything that can still absorb the scroll gets to keep it.
+    const horizontal = HORIZONTAL_KEYS.has(event.key);
+    if (rootCanScroll(horizontal)) return;
+    if (hasScrollableAncestor(target, horizontal)) return;
+
+    event.preventDefault();
+  }, {capture: true, passive: false});
+})();</script><script data-bard-client-injected="true">
+let realOriginalGetUserMedia = null;
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+}
+
+(function() {
+  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
+    try {
+      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
+        get: function() {
+          return undefined; // Or throw an error
+        },
+        configurable: false
+      });
+    } catch (error) {
+      console.error("Error defining prototype getter:", error);
+    }
+  }
+})();
+
+(function() {
+  const pendingMediaResolvers = {};
+  let nextMediaPromiseId = 0;
+
+  function requestMediaPermissions(constraints) {
+    const mediaPromiseId = nextMediaPromiseId++;
+    const promise = new Promise((resolve, reject) => {
+      pendingMediaResolvers[mediaPromiseId] = (granted) => {
+        delete pendingMediaResolvers[mediaPromiseId];
+        resolve(granted);
+      };
+    });
+
+    window.parent.postMessage({
+      type: 'requestMediaPermission',
+      constraints: constraints,
+      promiseId: mediaPromiseId,
+    }, '*');
+
+    return promise;
+  }
+
+  let originalGetUserMedia = realOriginalGetUserMedia;
+
+  function interceptGetUserMedia() {
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: function(constraints) {
+          return requestMediaPermissions(constraints).then((granted) => {
+            if (granted) {
+              if (originalGetUserMedia) {
+                return originalGetUserMedia(constraints);
+              } else {
+                throw new Error("Original getUserMedia not available.");
+              }
+            } else {
+              throw new DOMException('Permission denied', 'NotAllowedError');
+            }
+          });
+        },
+        writable: false,
+        configurable: false
+      });
+    }
+  }
+
+  interceptGetUserMedia();
+
+  const observer = new MutationObserver(function(mutationsList, observer) {
+    for (const mutation of mutationsList) {
+      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'childList' && mutation.addedNodes) {
+        mutation.addedNodes.forEach(node => {
+          if (node === navigator.mediaDevices) {
+            interceptGetUserMedia();
+          }
+        });
+      }
+    }
+  });
+
+  function interceptSpeechRecognition() {
+    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+      return;
+    }
+
+    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const SpeechRecognitionWrapper = function(...args) {
+      const recognizer = new OriginalSpeechRecognition(...args);
+      const originalStart = recognizer.start.bind(recognizer);
+
+      recognizer.start = function() {
+        requestMediaPermissions({ audio: true }).then(granted => {
+          if (granted) {
+            originalStart();
+          } else {
+            const errorEvent = new SpeechRecognitionErrorEvent('error');
+            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
+            recognizer.dispatchEvent(errorEvent);
+          }
+        });
+      };
+
+      return recognizer;
+    };
+
+    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
+    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
+
+    if (window.SpeechRecognition) {
+      window.SpeechRecognition = SpeechRecognitionWrapper;
+    }
+    if (window.webkitSpeechRecognition) {
+      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
+    }
+  }
+
+  interceptSpeechRecognition();
+
+  window.addEventListener('message', function(event) {
+    if (event.data) {
+      if (event.data.type === 'resolveMediaPermission') {
+        const { promiseId, granted } = event.data;
+        if (pendingMediaResolvers[promiseId]) {
+          pendingMediaResolvers[promiseId](granted);
+        }
+      }
+    }
+  });
+
+})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
+function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
+
+ Copyright The Closure Library Authors.
+ SPDX-License-Identifier: Apache-2.0
+*/
+function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
+let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
+null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
+G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
+16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
+(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
+(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
+url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
+</script><script data-bard-client-injected="true">((function(modelInformation) {
+  const originalFetch = window.fetch;
+  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
+  let googleLlmBaseApiUrls = [
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
+  ];
+  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+    );
+  });
+  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+
+  const pendingFetchResolvers = {};
+  let nextPromiseId = 0;
+
+  function handleStringInput(input, optionsArgument) {
+    const actualUrl = input;
+    const fetchCallArgs = [actualUrl, optionsArgument];
+    const effectiveOptions = optionsArgument || {};
+    const bodyForApiKeyCheck = effectiveOptions.body;
+    const bodyForPostMessage = effectiveOptions.body;
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  function handleRequestInput(input, optionsArgument) {
+    const actualUrl = input.url;
+    const fetchCallArgs = [input, optionsArgument];
+    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (optionsArgument) {
+      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
+      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
+      if ('body' in optionsArgument) {
+        bodyForApiKeyCheck = optionsArgument.body;
+        bodyForPostMessage = optionsArgument.body;
+      } else {
+        bodyForApiKeyCheck = undefined;
+        bodyForPostMessage = input.body;
+      }
+    } else {
+      bodyForApiKeyCheck = undefined;
+      bodyForPostMessage = input.body;
+    }
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  window.fetch = function(input, optionsArgument) {
+    let actualUrl;
+    let fetchCallArgs;
+    let effectiveOptions = {};
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (typeof input === 'string') {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
+    } else if (input instanceof Request) {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
+    } else {
+      return originalFetch.apply(window, [input, optionsArgument]);
+    }
+
+    effectiveOptions.method = effectiveOptions.method || 'GET';
+    if (!effectiveOptions.headers) {
+      effectiveOptions.headers = new Headers();
+    }
+
+
+    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
+      let apiKeyIsNull = true;
+
+      const regex = new RegExp("models/([^:]+)");
+      const modelNameMatch = actualUrl.match(regex);
+      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
+
+
+      try {
+        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
+        const apiKeyParam = urlObject.searchParams.get('key');
+        if (apiKeyParam) {
+          apiKeyIsNull = false;
+        }
+      } catch (e) {
+        // Continue checks even if URL parsing fails
+      }
+
+      if (apiKeyIsNull && effectiveOptions.headers) {
+        const h = new Headers(effectiveOptions.headers);
+        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
+        if (apiKeyHeaderValue) {
+          apiKeyIsNull = false;
+          return originalFetch.apply(window, fetchCallArgs);
+        }
+      }
+
+      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
+        try {
+          const bodyData = JSON.parse(bodyForApiKeyCheck);
+          if (bodyData && bodyData.apiKey) {
+            apiKeyIsNull = false;
+            return originalFetch.apply(window, fetchCallArgs);
+          }
+        } catch (e) {
+          // Ignore JSON parsing errors
+        }
+      }
+
+      if(apiKeyIsNull) {
+        const promiseId = nextPromiseId++;
+        const promise = new Promise((resolve) => {
+          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
+            delete pendingFetchResolvers[promiseId];
+            resolve(resolvedResponse);
+          };
+        });
+
+        let serializedBodyForPostMessage;
+        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
+            serializedBodyForPostMessage = bodyForPostMessage;
+        } else if (bodyForPostMessage instanceof ReadableStream) {
+            serializedBodyForPostMessage = null;
+        } else {
+            try {
+                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
+            } catch (e) {
+                serializedBodyForPostMessage = null;
+            }
+        }
+
+        const messageOptions = {
+            method: effectiveOptions.method,
+            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
+            body: serializedBodyForPostMessage
+        };
+
+        window.parent.postMessage({
+          type: 'requestFetch',
+          url: actualUrl,
+          modelName: modelName,
+          options: messageOptions,
+          promiseId: promiseId,
+        }, '*');
+
+        return promise;
+      }
+      return originalFetch.apply(window, fetchCallArgs);
+    }
+    return originalFetch.apply(window, fetchCallArgs);
+  };
+
+  window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'resolveFetch') {
+      const { promiseId, response } = event.data;
+      if (pendingFetchResolvers[promiseId]) {
+        try {
+          const reconstructedResponse = new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: new Headers(response.headers),
+          });
+          pendingFetchResolvers[promiseId](reconstructedResponse);
+        } catch (error) {
+          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
+        }
+      }
+    }
+  });
+
+}))({"textModelName":"gemini-3.5-flash-lite","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025","gemini-3-flash-preview","gemini-3.8-flash"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
+  const OVERLAY_SELECTOR =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
+
+  function isVisibleOverlay(element) {
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
+      return false;
+    }
+    if (window.getComputedStyle(element).visibility === 'hidden') {
+      return false;
+    }
+    for (let cur = element; cur; cur = cur.parentElement) {
+      if (window.getComputedStyle(cur).display === 'none') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function hasOpenOverlay() {
+    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
+    for (let i = 0; i < candidates.length; i++) {
+      if (isVisibleOverlay(candidates[i])) {
+        return true;
+      }
+    }
+    try {
+      if (document.querySelector('[popover]:popover-open')) {
+        return true;
+      }
+    } catch (e) {
+      // Ignore engines that do not support :popover-open.
+    }
+    return false;
+  }
+
+  function isNonEmptySearchInput(target) {
+    return (
+      Boolean(target) &&
+      target.tagName === 'INPUT' &&
+      typeof target.type === 'string' &&
+      target.type.toLowerCase() === 'search' &&
+      typeof target.value === 'string' &&
+      target.value.length > 0
+    );
+  }
+
+  function shouldIgnoreEscape(event) {
+    return (
+      event.key !== 'Escape' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.repeat ||
+      event.keyCode === 229 ||
+      isNonEmptySearchInput(event.target)
+    );
+  }
+
+  let shouldIgnoreCaptureState = false;
+
+  window.addEventListener(
+    'keydown',
+    function(event) {
+      if (event.key === 'Escape') {
+        shouldIgnoreCaptureState =
+          hasOpenOverlay() || isNonEmptySearchInput(event.target);
+      }
+    },
+    {capture: true},
+  );
+
+  window.addEventListener('keydown', function(event) {
+    if (
+      shouldIgnoreEscape(event) ||
+      event.defaultPrevented ||
+      shouldIgnoreCaptureState
+    ) {
+      return;
+    }
+    const wasBlockedOnCapture = shouldIgnoreCaptureState;
+    queueMicrotask(function() {
+      if (event.defaultPrevented || wasBlockedOnCapture) {
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({'type': 'escapeKey'}, '*');
+      }
+    });
+  });
+})();</script><script data-bard-client-injected="true">(function() {
+  function normalizeSlug(str) {
+    try {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^p{L}p{N}s_-]/gu, '')
+        .replace(/s+/g, '-');
+    } catch (e) {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9s_-]/g, '')
+        .replace(/s+/g, '-');
+    }
+  }
+
+  function findTargetElement(hash) {
+    if (!hash || hash === '#') {
+      return null;
+    }
+    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
+    let decodedId = rawId;
+    try {
+      decodedId = decodeURIComponent(rawId);
+    } catch (e) {
+      // Ignore URI malformed errors.
+    }
+
+    // 1. Direct ID match (raw and decoded).
+    let target = document.getElementById(rawId) || document.getElementById(decodedId);
+    if (target) {
+      return target;
+    }
+
+    // 2. Name attribute match (<a name="...">).
+    try {
+      if (typeof CSS !== 'undefined' && CSS.escape) {
+        target =
+          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
+          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
+      } else {
+        const namedElements = document.getElementsByName(rawId);
+        if (namedElements && namedElements.length > 0) {
+          return namedElements[0];
+        }
+      }
+    } catch (e) {
+      // Ignore querySelector syntax errors.
+    }
+    if (target) {
+      return target;
+    }
+
+    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
+    const targetSlug = normalizeSlug(decodedId);
+    if (targetSlug) {
+      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+        if (normalizeSlug(heading.textContent || '') === targetSlug) {
+          return heading;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  document.addEventListener('click', function(event) {
+    const target = event.target;
+    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
+    if (!anchor) {
+      return;
+    }
+
+    const href = anchor.getAttribute('href');
+    if (
+      !href ||
+      href.trim().toLowerCase().startsWith('javascript:') ||
+      anchor.hasAttribute('download')
+    ) {
+      return;
+    }
+
+    // Check if the link is an in-page hash / anchor link.
+    if (href.startsWith('#')) {
+      event.preventDefault();
+      const targetElement = findTargetElement(href);
+      if (targetElement) {
+        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+      return;
+    }
+
+    // Check if the URL has the same origin/pathname but with a hash.
+    try {
+      const url = new URL(anchor.href, window.location.href);
+      if (
+        url.hash &&
+        url.origin === window.location.origin &&
+        url.pathname === window.location.pathname
+      ) {
+        event.preventDefault();
+        const targetElement = findTargetElement(url.hash);
+        if (targetElement) {
+          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+        return;
+      }
+    } catch (e) {
+      // Fall through if URL parsing fails.
+    }
+
+    // For all external or full navigation links, prevent iframe-level navigation
+    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
+    // safely in a new tab/window.
+    if (anchor.target !== '_blank') {
+      event.preventDefault();
+      window.open(anchor.href, '_blank', 'noopener,noreferrer');
+    }
+  }, {capture: true});
+})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const originalConsoleLog = console.log;
+  const originalConsoleError = console.error;
+
+    /**
+   * Normalizes an error event or a promise rejection reason into a structured error object.
+   * @param {*} errorEventOrReason The error object or reason.
+   * @return {object} Structured error data { message, name, stack }.
+   */
+  function getErrorObject(errorEventOrReason) {
+    if (errorEventOrReason instanceof Error) {
+      return {
+        message: errorEventOrReason.message,
+        name: errorEventOrReason.name,
+        stack: errorEventOrReason.stack,
+      };
+    }
+    // Fallback for non-Error objects.
+    try {
+      return {
+        message: JSON.stringify(errorEventOrReason),
+        name: 'UnknownErrorType',
+        stack: null,
+      };
+    } catch (e) {
+      return {
+        message: String(errorEventOrReason),
+        name: 'UnknownErrorTypeNonStringifiable',
+        stack: null,
+      };
+    }
+  }
+
+  /**
+   * Converts an array of arguments (from log/error) into a single string.
+   * Handles Error objects specially to include their message and stack.
+   * @param {Array<*>} args - Arguments passed to console methods.
+   * @return {string} A string representation of the arguments.
+   */
+  function stringifyArgs(args) {
+    return args
+      .map((arg) => {
+        if (arg instanceof Error) {
+          const {message, stack} = arg;
+          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
+        }
+        if (typeof arg === 'object' && arg !== null) {
+          try {
+            return JSON.stringify(arg);
+          } catch (error) {
+            return '[Circular Object]';
+          }
+        } else {
+          return String(arg);
+        }
+      })
+      .join(' ');
+  }
+
+  console.log = function(...args) {
+    const logString = stringifyArgs(args);
+    window.parent.postMessage({ type: 'log', message: logString }, '*');
+    originalConsoleLog.apply(console, args);
+  };
+
+  console.error = function(...args) {
+    let errorData;
+    if (args.length > 0 && args[0] instanceof Error) {
+      const err = args[0];
+      // If the first arg is an Error, capture its details.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        ...getErrorObject(err),
+        rawArgsString: stringifyArgs(args.slice(1)),
+        timestamp: new Date().toISOString(),
+      };
+    } else {
+      // If not an Error object, treat all args as a general error message.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        message: stringifyArgs(args),
+        name: 'ConsoleLoggedError',
+        stack: null,
+        timestamp: new Date().toISOString(),
+      };
+    }
+    window.parent.postMessage(errorData, '*');
+    originalConsoleError.apply(console, args);
+  };
+
+  // Listen for global unhandled synchronous errors.
+  window.addEventListener('error', function(event) {
+    const errorDetails = event.error ? getErrorObject(event.error) : {
+      message: event.message,
+      name: 'GlobalError',
+      stack: null,
+      filename: event.filename,
+      lineno: event.lineno,
+      colno: event.colno,
+    };
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'global',
+      ...errorDetails,
+      message: errorDetails.message || event.message,
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+  // Listen for unhandled promise rejections (asynchronous errors).
+  window.addEventListener('unhandledrejection', function(event) {
+    const errorDetails = getErrorObject(event.reason);
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'unhandledrejection',
+      ...errorDetails,
+      message: errorDetails.message || 'Unhandled Promise Rejection',
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ogunbayo Basit — Graphic &amp; Product Designer | AI Design Evaluator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&amp;display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#FAFAFA',
+            ink: '#111111',
+            muted: '#52525B',
+            line: '#E5E5E5',
+            cobalt: '#1D4ED8',
+            'cobalt-dark': '#1E40AF',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Editorial fine-tuning */
+    body {
+      background-color: #FAFAFA;
+      color: #111111;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .editorial-serif {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Subtle grid background for mockup frames */
+    .studio-grid {
+      background-image:
+        linear-gradient(to right, rgba(17, 17, 17, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 17, 17, 0.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Toast slide animation */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 100;
+      transform: translateY(140%);
+      opacity: 0;
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    }
+    #toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Modal backdrop transition */
+    #project-modal {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #project-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #project-modal .modal-panel {
+      transform: translateY(16px) scale(0.98);
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #project-modal.open .modal-panel {
+      transform: translateY(0) scale(1);
+    }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Inter, system-ui, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-1\.5{bottom:0.375rem}.right-2{right:0.5rem}.top-0{top:0px}.z-50{z-index:50}.col-span-2{grid-column:span 2 / span 2}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-12{margin-bottom:3rem}.mb-2{margin-bottom:0.5rem}.mb-2\.5{margin-bottom:0.625rem}.mb-3{margin-bottom:0.75rem}.mb-5{margin-bottom:1.25rem}.mb-6{margin-bottom:1.5rem}.ml-2{margin-left:0.5rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-10{margin-top:2.5rem}.mt-16{margin-top:4rem}.mt-2{margin-top:0.5rem}.mt-2\.5{margin-top:0.625rem}.mt-3{margin-top:0.75rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.mt-6{margin-top:1.5rem}.mt-8{margin-top:2rem}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.aspect-\[4\/3\]{aspect-ratio:4/3}.h-10{height:2.5rem}.h-14{height:3.5rem}.h-16{height:4rem}.h-2{height:0.5rem}.h-2\.5{height:0.625rem}.h-24{height:6rem}.h-4{height:1rem}.h-6{height:1.5rem}.h-8{height:2rem}.h-9{height:2.25rem}.max-h-\[85vh\]{max-height:85vh}.w-10{width:2.5rem}.w-16{width:4rem}.w-2{width:0.5rem}.w-28{width:7rem}.w-4{width:1rem}.w-6{width:1.5rem}.w-9{width:2.25rem}.w-full{width:100%}.max-w-2xl{max-width:42rem}.max-w-4xl{max-width:56rem}.max-w-6xl{max-width:72rem}.max-w-\[230px\]{max-width:230px}.max-w-\[235px\]{max-width:235px}.max-w-md{max-width:28rem}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.cursor-pointer{cursor:pointer}.list-disc{list-style-type:disc}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-12{gap:3rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-3\.5{gap:0.875rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.gap-7{gap:1.75rem}.gap-8{gap:2rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.divide-y > :not([hidden]) ~ :not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px * calc(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px * var(--tw-divide-y-reverse))}.divide-line > :not([hidden]) ~ :not([hidden]){--tw-divide-opacity:1;border-color:rgb(229 229 229 / var(--tw-divide-opacity, 1))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.scroll-smooth{scroll-behavior:smooth}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-md{border-radius:0.375rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-t-2{border-top-width:2px}.border-dashed{border-style:dashed}.border-cobalt\/30{border-color:rgb(29 78 216 / 0.3)}.border-ink{--tw-border-opacity:1;border-color:rgb(17 17 17 / var(--tw-border-opacity, 1))}.border-line{--tw-border-opacity:1;border-color:rgb(229 229 229 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.border-stone-100{--tw-border-opacity:1;border-color:rgb(245 245 244 / var(--tw-border-opacity, 1))}.border-stone-200{--tw-border-opacity:1;border-color:rgb(231 229 228 / var(--tw-border-opacity, 1))}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.bg-\[\#14213D\]{--tw-bg-opacity:1;background-color:rgb(20 33 61 / var(--tw-bg-opacity, 1))}.bg-\[\#EEF2F6\]{--tw-bg-opacity:1;background-color:rgb(238 242 246 / var(--tw-bg-opacity, 1))}.bg-\[\#F1F5F9\]{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-\[\#F3F0EA\]{--tw-bg-opacity:1;background-color:rgb(243 240 234 / var(--tw-bg-opacity, 1))}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36 / var(--tw-bg-opacity, 1))}.bg-canvas{--tw-bg-opacity:1;background-color:rgb(250 250 250 / var(--tw-bg-opacity, 1))}.bg-canvas\/90{background-color:rgb(250 250 250 / 0.9)}.bg-cobalt{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.bg-cobalt\/10{background-color:rgb(29 78 216 / 0.1)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-ink{--tw-bg-opacity:1;background-color:rgb(17 17 17 / var(--tw-bg-opacity, 1))}.bg-ink\/50{background-color:rgb(17 17 17 / 0.5)}.bg-rose-400{--tw-bg-opacity:1;background-color:rgb(251 113 133 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-stone-900{--tw-bg-opacity:1;background-color:rgb(28 25 23 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/15{background-color:rgb(255 255 255 / 0.15)}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-16{padding-top:4rem;padding-bottom:4rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-7{padding-top:1.75rem;padding-bottom:1.75rem}.pb-16{padding-bottom:4rem}.pb-4{padding-bottom:1rem}.pl-4{padding-left:1rem}.pt-1{padding-top:0.25rem}.pt-16{padding-top:4rem}.pt-3{padding-top:0.75rem}.pt-4{padding-top:1rem}.pt-5{padding-top:1.25rem}.pt-8{padding-top:2rem}.font-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-\[10px\]{font-size:10px}.text-\[8px\]{font-size:8px}.text-\[9px\]{font-size:9px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.normal-case{text-transform:none}.italic{font-style:italic}.leading-\[1\.08\]{line-height:1.08}.leading-relaxed{line-height:1.625}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-blue-300{--tw-text-opacity:1;color:rgb(147 197 253 / var(--tw-text-opacity, 1))}.text-cobalt{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-ink{--tw-text-opacity:1;color:rgb(17 17 17 / var(--tw-text-opacity, 1))}.text-line{--tw-text-opacity:1;color:rgb(229 229 229 / var(--tw-text-opacity, 1))}.text-muted{--tw-text-opacity:1;color:rgb(82 82 91 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-stone-300{--tw-text-opacity:1;color:rgb(214 211 209 / var(--tw-text-opacity, 1))}.text-stone-500{--tw-text-opacity:1;color:rgb(120 113 108 / var(--tw-text-opacity, 1))}.text-stone-900{--tw-text-opacity:1;color:rgb(28 25 23 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-zinc-200{--tw-text-opacity:1;color:rgb(228 228 231 / var(--tw-text-opacity, 1))}.text-zinc-300{--tw-text-opacity:1;color:rgb(212 212 216 / var(--tw-text-opacity, 1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.selection\:bg-cobalt *::selection{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.selection\:text-white *::selection{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.selection\:bg-cobalt::selection{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.selection\:text-white::selection{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:border-ink:hover{--tw-border-opacity:1;border-color:rgb(17 17 17 / var(--tw-border-opacity, 1))}.hover\:bg-cobalt:hover{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.hover\:bg-cobalt-dark:hover{--tw-bg-opacity:1;background-color:rgb(30 64 175 / var(--tw-bg-opacity, 1))}.hover\:text-ink:hover{--tw-text-opacity:1;color:rgb(17 17 17 / var(--tw-text-opacity, 1))}.group:hover .group-hover\:-translate-y-1{--tw-translate-y:-0.25rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:text-cobalt{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}@media (min-width: 640px){.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-end{align-items:flex-end}.sm\:p-12{padding:3rem}.sm\:p-7{padding:1.75rem}.sm\:p-8{padding:2rem}.sm\:px-8{padding-left:2rem;padding-right:2rem}.sm\:py-20{padding-top:5rem;padding-bottom:5rem}.sm\:py-24{padding-top:6rem;padding-bottom:6rem}.sm\:pb-24{padding-bottom:6rem}.sm\:pt-24{padding-top:6rem}.sm\:text-4xl{font-size:2.25rem;line-height:2.5rem}.sm\:text-6xl{font-size:3.75rem;line-height:1}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}}@media (min-width: 768px){.md\:col-span-4{grid-column:span 4 / span 4}.md\:col-span-8{grid-column:span 8 / span 8}.md\:flex{display:flex}.md\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.md\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.lg\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}.lg\:items-center{align-items:center}.lg\:text-\[64px\]{font-size:64px}}</style></head>
+<body class="bg-canvas text-ink antialiased selection:bg-cobalt selection:text-white">
+
+  <!-- ===================================================================
+       1. STICKY EDITORIAL HEADER
+  ==================================================================== -->
+  <header class="sticky top-0 z-50 bg-canvas/90 backdrop-blur-md border-b border-line">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="#top" class="font-bold text-lg tracking-tight text-ink shrink-0">
+        Ogunbayo Basit<span class="text-cobalt">.</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-muted">
+        <a href="#work" class="hover:text-ink transition-colors">Work</a>
+        <a href="#critique" class="hover:text-ink transition-colors">Critique Approach</a>
+        <a href="#experience" class="hover:text-ink transition-colors">Experience</a>
+        <a href="#skills" class="hover:text-ink transition-colors">Skills</a>
+        <a href="#contact" class="hover:text-ink transition-colors">Contact</a>
+      </nav>
+
+      <button type="button" onclick="downloadPortfolioHTML()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-ink text-white text-xs sm:text-sm font-medium hover:bg-cobalt transition-colors cursor-pointer shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
+        </svg>
+        <span>Download HTML</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ===================================================================
+         2. HERO SECTION
+    ==================================================================== -->
+    <section class="max-w-6xl mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-16 sm:pb-24 border-b border-line">
+      <div class="max-w-4xl">
+        <p class="inline-flex flex-wrap items-center gap-2 text-xs sm:text-sm font-medium tracking-wide uppercase text-cobalt mb-6">
+          <span>Graphic and Product Designer</span>
+          <span class="text-line">|</span>
+          <span>Software Engineer</span>
+          <span class="text-line">|</span>
+          <span>AI Data Annotator</span>
+          <span class="text-muted normal-case font-normal">— Kwara, Nigeria</span>
+        </p>
+
+        <h1 class="editorial-serif text-4xl sm:text-6xl lg:text-[64px] font-semibold leading-[1.08] tracking-tight text-ink">
+          Graphic &amp; Product Designer with an <span class="italic text-cobalt">AI Evaluator’s</span> Eye.
+        </h1>
+
+        <p class="mt-6 text-lg sm:text-xl text-muted leading-relaxed max-w-2xl">
+          Crafting brand-ready visuals from client briefs while rigorously auditing layout, typography, and visual quality for AI systems.
+        </p>
+
+        <div class="mt-10 flex flex-wrap items-center gap-3.5">
+          <a href="#work" class="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-cobalt text-white text-sm font-semibold hover:bg-cobalt-dark transition-colors shadow-sm">
+            View Selected Work
+          </a>
+          <button type="button" onclick="copyEmail()" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-white text-ink border border-line text-sm font-semibold hover:border-ink transition-colors cursor-pointer">
+            <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+            </svg>
+            Copy Email
+          </button>
+        </div>
+
+        <!-- Editorial Stats Bar -->
+        <div class="mt-16 pt-8 border-t border-line grid grid-cols-2 sm:grid-cols-4 gap-6 text-sm">
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">Academic Standing</div>
+            <div class="font-semibold text-ink">B.Sc. (Ed.) Computer Science</div>
+            <div class="text-muted text-xs mt-0.5">CGPA 4.16 / 5.0</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">Design Stack</div>
+            <div class="font-semibold text-ink">Figma &amp; Canva</div>
+            <div class="text-muted text-xs mt-0.5">Layout, Typography &amp; Critique</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">Frontend Stack</div>
+            <div class="font-semibold text-ink">HTML5, CSS3, JS</div>
+            <div class="text-muted text-xs mt-0.5">Responsive UI &amp; Debugging</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">AI QA Experience</div>
+            <div class="font-semibold text-ink">2023 – Present</div>
+            <div class="text-muted text-xs mt-0.5">Rubrics &amp; Output Evaluation</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         3. SELECTED DESIGN WORK / CASE STUDIES
+    ==================================================================== -->
+    <section id="work" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Selected Work</p>
+          <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">Case Studies</h2>
+        </div>
+        <p class="text-sm text-muted max-w-md">
+          Click any project card to inspect the client brief, design execution, and AI-vs-human critique notes.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+        <!-- PROJECT 1: AZ Furniture -->
+        <article onclick="openProjectModal('az')" class="group bg-white border border-line rounded-xl overflow-hidden hover:border-ink transition-all cursor-pointer flex flex-col">
+          <!-- Stylized CSS/SVG Mockup Preview -->
+          <div class="aspect-[4/3] bg-[#F3F0EA] studio-grid p-5 flex items-center justify-center border-b border-line relative overflow-hidden">
+            <div class="w-full max-w-[230px] bg-white rounded-lg border border-stone-200 shadow-sm p-3.5 group-hover:-translate-y-1 transition-transform">
+              <div class="flex items-center justify-between text-[10px] font-semibold tracking-widest uppercase text-stone-500 mb-2.5">
+                <span>AZ Furniture</span>
+                <span>2026</span>
+              </div>
+              <!-- Geometric Sofa/Chair SVG Composition -->
+              <div class="h-24 rounded-md bg-stone-900 flex items-center justify-center relative overflow-hidden mb-3">
+                <svg class="w-28 h-16" viewBox="0 0 120 64" fill="none">
+                  <rect x="18" y="16" width="84" height="28" rx="4" fill="#D6C7B2"></rect>
+                  <rect x="10" y="24" width="14" height="24" rx="3" fill="#BFA88A"></rect>
+                  <rect x="96" y="24" width="14" height="24" rx="3" fill="#BFA88A"></rect>
+                  <rect x="18" y="34" width="84" height="14" rx="2" fill="#E7DCCB"></rect>
+                  <rect x="20" y="48" width="4" height="10" rx="1" fill="#8C7355"></rect>
+                  <rect x="96" y="48" width="4" height="10" rx="1" fill="#8C7355"></rect>
+                </svg>
+                <span class="absolute bottom-1.5 right-2 text-[8px] tracking-widest uppercase text-stone-300">Crafted Comfort</span>
+              </div>
+              <div class="space-y-1">
+                <div class="text-xs font-bold text-stone-900 tracking-tight">Timeless Living Spaces</div>
+                <div class="flex items-center justify-between text-[9px] text-stone-500 pt-1 border-t border-stone-100">
+                  <span>Social Carousel</span>
+                  <span class="text-cobalt font-semibold">Profile Kit →</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-6 flex flex-col flex-1">
+            <div class="flex items-center justify-between text-xs text-muted mb-2">
+              <span class="font-medium text-ink">Freelance</span>
+              <span>2026</span>
+            </div>
+            <h3 class="text-lg font-bold text-ink group-hover:text-cobalt transition-colors">
+              AZ Furniture — Brand &amp; Social Media Graphics
+            </h3>
+            <p class="text-sm text-muted mt-2.5 leading-relaxed flex-1">
+              Social media and business branding graphics translated from client briefs and product photography using Figma and Canva, prioritizing hierarchy, warm neutrality, and crisp typography.
+            </p>
+            <div class="mt-5 pt-4 border-t border-line flex items-center justify-between text-xs font-semibold">
+              <span class="text-muted">Figma • Canva • Branding</span>
+              <span class="text-cobalt">Inspect Brief →</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- PROJECT 2: Easy Life Furniture and Carpentry -->
+        <article onclick="openProjectModal('easylife')" class="group bg-white border border-line rounded-xl overflow-hidden hover:border-ink transition-all cursor-pointer flex flex-col">
+          <!-- Stylized CSS/SVG Mockup Preview -->
+          <div class="aspect-[4/3] bg-[#EEF2F6] studio-grid p-5 flex items-center justify-center border-b border-line relative overflow-hidden">
+            <div class="grid grid-cols-2 gap-2.5 w-full max-w-[235px] group-hover:-translate-y-1 transition-transform">
+              <div class="col-span-2 bg-[#14213D] text-white rounded-lg p-3 shadow-sm">
+                <div class="text-[9px] uppercase tracking-widest text-amber-300 font-semibold">Easy Life</div>
+                <div class="text-xs font-bold mt-0.5 leading-snug">Bespoke Carpentry &amp; Interiors</div>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg p-2.5 flex flex-col items-center justify-center shadow-sm">
+                <svg class="w-10 h-10 mb-1" viewBox="0 0 40 40" fill="none">
+                  <rect x="6" y="10" width="28" height="20" rx="2" stroke="#14213D" stroke-width="2"></rect>
+                  <line x1="20" y1="10" x2="20" y2="30" stroke="#14213D" stroke-width="2"></line>
+                  <circle cx="16" cy="20" r="1.5" fill="#1D4ED8"></circle>
+                  <circle cx="24" cy="20" r="1.5" fill="#1D4ED8"></circle>
+                </svg>
+                <span class="text-[9px] font-semibold text-slate-700">Wardrobes</span>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg p-2.5 flex flex-col items-center justify-center shadow-sm">
+                <svg class="w-10 h-10 mb-1" viewBox="0 0 40 40" fill="none">
+                  <rect x="5" y="16" width="30" height="5" rx="1" fill="#D97706"></rect>
+                  <rect x="9" y="21" width="3" height="12" fill="#14213D"></rect>
+                  <rect x="28" y="21" width="3" height="12" fill="#14213D"></rect>
+                </svg>
+                <span class="text-[9px] font-semibold text-slate-700">Dining Sets</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-6 flex flex-col flex-1">
+            <div class="flex items-center justify-between text-xs text-muted mb-2">
+              <span class="font-medium text-ink">Freelance</span>
+              <span>2026</span>
+            </div>
+            <h3 class="text-lg font-bold text-ink group-hover:text-cobalt transition-colors">
+              Easy Life Furniture &amp; Carpentry — Visual Identity
+            </h3>
+            <p class="text-sm text-muted mt-2.5 leading-relaxed flex-1">
+              Consistent digital asset system and modular product showcase templates designed for seamless cross-platform social presence and business profile branding.
+            </p>
+            <div class="mt-5 pt-4 border-t border-line flex items-center justify-between text-xs font-semibold">
+              <span class="text-muted">Layout System • Social Assets</span>
+              <span class="text-cobalt">Inspect Brief →</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- PROJECT 3: Responsive Web Interfaces (Softrays) -->
+        <article onclick="openProjectModal('softrays')" class="group bg-white border border-line rounded-xl overflow-hidden hover:border-ink transition-all cursor-pointer flex flex-col">
+          <!-- Stylized CSS/SVG Mockup Preview -->
+          <div class="aspect-[4/3] bg-[#F1F5F9] studio-grid p-5 flex items-center justify-center border-b border-line relative overflow-hidden">
+            <div class="w-full max-w-[235px] bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden group-hover:-translate-y-1 transition-transform">
+              <!-- Fake Browser Chrome -->
+              <div class="h-6 bg-slate-100 border-b border-slate-200 px-2.5 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="ml-2 text-[8px] font-mono text-slate-400 truncate">index.html • responsive</span>
+              </div>
+              <!-- UI Layout Skeleton -->
+              <div class="p-3 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="h-2.5 w-16 rounded bg-ink"></div>
+                  <div class="flex gap-1">
+                    <div class="h-2 w-6 rounded bg-slate-200"></div>
+                    <div class="h-2 w-6 rounded bg-cobalt"></div>
+                  </div>
+                </div>
+                <div class="h-14 rounded bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center">
+                  <span class="text-[9px] font-mono text-cobalt font-semibold">&lt;section class="grid"&gt;</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div class="h-8 rounded bg-slate-100 border border-slate-200"></div>
+                  <div class="h-8 rounded bg-slate-100 border border-slate-200"></div>
+                  <div class="h-8 rounded bg-cobalt/10 border border-cobalt/30"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-6 flex flex-col flex-1">
+            <div class="flex items-center justify-between text-xs text-muted mb-2">
+              <span class="font-medium text-ink">Softrays Info Tech (SIWES)</span>
+              <span>Jun – Aug 2025</span>
+            </div>
+            <h3 class="text-lg font-bold text-ink group-hover:text-cobalt transition-colors">
+              Responsive Web Interfaces &amp; UI Optimization
+            </h3>
+            <p class="text-sm text-muted mt-2.5 leading-relaxed flex-1">
+              Built responsive web interfaces with HTML5, CSS3, and JavaScript, collaborating with teammates to test, debug, and optimize usability across screen sizes.
+            </p>
+            <div class="mt-5 pt-4 border-t border-line flex items-center justify-between text-xs font-semibold">
+              <span class="text-muted">HTML5 • CSS3 • JavaScript</span>
+              <span class="text-cobalt">Inspect Brief →</span>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         4. AI DESIGN CRITIQUE & EVALUATION FRAMEWORK
+    ==================================================================== -->
+    <section id="critique" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="max-w-2xl mb-12">
+        <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Critique Approach</p>
+        <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">
+          Separating Human Design Craft from AI-Generated Output
+        </h2>
+        <p class="text-sm sm:text-base text-muted mt-3 leading-relaxed">
+          Combining hands-on graphic design with years of structured AI output evaluation, error detection, and guideline compliance review.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-mono font-semibold text-cobalt mb-3">01 / SPATIAL STRUCTURE</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Layout &amp; Grid Alignment</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Auditing optical balance, margin consistency, baseline grids, and visual rhythm. AI outputs often look polished at first glance but break subtle alignment rules, crowd focal elements, or produce inconsistent padding across frames.
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-mono font-semibold text-cobalt mb-3">02 / HIERARCHY &amp; LEGIBILITY</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Typography &amp; Readability</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Checking font pairing intent, weight contrast, kerning/tracking, line height, and text-to-background contrast. Flagging awkward breaks, generic hierarchy, and illegible copy that fails real-world social or digital viewing.
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-mono font-semibold text-cobalt mb-3">03 / INTENT &amp; IDENTITY</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Brief Fidelity &amp; Brand Consistency</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Measuring whether an asset actually solves the client’s creative brief—tone, audience, product accuracy, and color discipline—rather than merely generating aesthetically generic visuals that ignore business context.
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-mono font-semibold text-cobalt mb-3">04 / REPEATABLE QA</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Structured Rubric Documentation</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Translating visual intuition into atomic, evidence-based written critiques. Drawing on formal AI annotation and QA workflows to document exact failure modes, guideline violations, and clear pass/fail criteria.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         5. CORE SKILLS MATRIX
+    ==================================================================== -->
+    <section id="skills" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="mb-12">
+        <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Capabilities</p>
+        <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">Core Skills Matrix</h2>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-8">
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Design</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Graphic Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Product Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Social Media Graphics</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Business Branding Graphics</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Layout and Typography</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Visual Critique</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Figma</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Canva</span>
+          </div>
+        </div>
+
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Software Development</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">HTML5</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">CSS3</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">JavaScript</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Responsive Web Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Testing and Debugging</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Software Planning</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">System Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">VS Code</span>
+          </div>
+        </div>
+
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Quality Assurance &amp; AI Evaluation</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">AI Output Evaluation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Content Validation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Annotation Quality Control</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Error Detection</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Guideline Compliance</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Written Feedback</span>
+          </div>
+        </div>
+
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Data &amp; Video Review</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Video Annotation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Image Annotation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Audio Evaluation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Action Timing &amp; Boundary Verification</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">SPSS</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">HubSpot CRM</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Microsoft Excel</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         6. PROFESSIONAL EXPERIENCE TIMELINE
+    ==================================================================== -->
+    <section id="experience" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="mb-12">
+        <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Track Record</p>
+        <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">Professional Experience</h2>
+      </div>
+
+      <div class="divide-y divide-line border-t border-b border-line">
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2026 – Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Graphic and Product Designer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Designed social media and business graphics for furniture businesses, including AZ Furniture and Easy Life Furniture and Carpentry, from client briefs and product photos.</li>
+              <li>Produced designs for use across social media platforms and as profile pictures using Figma and Canva.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2024 – Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Video Annotator / Video Data Reviewer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Reviewed and validated model-generated video annotations for accuracy, consistency, and guideline compliance.</li>
+              <li>Verified action timing, corrected misaligned boundaries, evaluated hand/object interactions, and enforced caption atomicity with structured written feedback.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2023 – Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Data Annotation and Quality Reviewer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Annotated and reviewed image, video, audio, and text datasets for AI training pipelines.</li>
+              <li>Applied structured annotation rubrics across multiple AI data projects, correcting labeling errors to meet accuracy standards.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2023 – Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Audio Evaluation and Transcription Reviewer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Reviewed transcription outputs for accuracy, clarity, and formatting consistency across structured datasets.</li>
+              <li>Delivered high-precision evaluations on deadline in line with strict project guidelines.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">June 2025 – August 2025</div>
+            <div class="text-xs text-muted mt-0.5">Softrays Information Technology</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Web Development Intern (SIWES)</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Built responsive web interfaces using HTML5, CSS3, and JavaScript.</li>
+              <li>Collaborated with colleagues to test, debug, and optimize web applications for performance and usability.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         7. EDUCATION, CERTIFICATIONS & AWARDS
+    ==================================================================== -->
+    <section class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Education &amp; Honors</p>
+          <h2 class="editorial-serif text-3xl font-semibold text-ink mb-6">Background</h2>
+
+          <div class="bg-white border border-line rounded-xl p-6 mb-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-bold text-ink">B.Sc. (Ed.) Computer Science</h3>
+              <span class="text-xs font-medium text-cobalt">August 2026</span>
+            </div>
+            <p class="text-sm text-muted mt-1">University of Ilorin, Ilorin, Nigeria</p>
+            <p class="text-sm font-medium text-ink mt-2">Second Class Honours (Upper Division) • CGPA 4.16 / 5.0</p>
+          </div>
+
+          <div class="bg-white border border-line rounded-xl p-6 space-y-3 text-sm">
+            <div>
+              <div class="font-bold text-ink">A.G. Leventis (Egba) Scholarship Award</div>
+              <div class="text-xs text-muted">2025 – 2026</div>
+            </div>
+            <div class="border-t border-line pt-3">
+              <div class="font-bold text-ink">Chairman, Independent Student Electoral Commission (ISEC), AEMTS</div>
+              <div class="text-xs text-muted">2025 – 2026</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Credentials</p>
+          <h2 class="editorial-serif text-3xl font-semibold text-ink mb-6">Certifications &amp; Training</h2>
+
+          <ul class="space-y-3 text-sm">
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">Graphic and Product Design Certification, Figma and Canva</span>
+              <span class="text-xs text-muted shrink-0">2026</span>
+            </li>
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">Web Development Certificate, Softrays Information Technology</span>
+              <span class="text-xs text-muted shrink-0">June 2025</span>
+            </li>
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">Software Development Training, Digital Skill Up Africa</span>
+              <span class="text-xs text-muted shrink-0">Nov 2025</span>
+            </li>
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">HubSpot CRM Technical Practice</span>
+              <span class="text-xs text-muted shrink-0">Nov 2026</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         8. CONTACT FOOTER
+    ==================================================================== -->
+    <footer id="contact" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
+      <div class="bg-ink text-white rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <div class="max-w-xl">
+          <p class="text-xs font-semibold uppercase tracking-widest text-blue-300 mb-3">Get In Touch</p>
+          <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold">
+            Available for design briefs, creative critique, and remote AI evaluation projects.
+          </h2>
+          <p class="text-sm text-zinc-300 mt-4">
+            Connect via LinkedIn (Ogunbayo Basit) • Kwara, Nigeria
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-3 shrink-0 text-sm">
+          <button type="button" onclick="copyEmail()" class="inline-flex items-center justify-between gap-4 px-5 py-3.5 rounded-lg bg-cobalt hover:bg-cobalt-dark text-white font-semibold transition-colors cursor-pointer">
+            <span>basitogunbayo662@gmail.com</span>
+            <span class="text-xs bg-white/15 px-2 py-0.5 rounded">Copy</span>
+          </button>
+          <div class="px-5 py-3 rounded-lg border border-white/15 text-zinc-200 font-medium">
+            +234 901 471 6009
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted">
+        <span>© 2026 Ogunbayo Basit Olayiwola. All rights reserved.</span>
+        <span>Kwara, Nigeria</span>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- ===================================================================
+       PROJECT DETAIL MODAL
+  ==================================================================== -->
+  <div id="project-modal" class="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-panel bg-white border border-line rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 shadow-2xl">
+      <div class="flex items-start justify-between gap-4 border-b border-line pb-4">
+        <div>
+          <p id="modal-tag" class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-1"></p>
+          <h3 id="modal-title" class="editorial-serif text-2xl font-semibold text-ink"></h3>
+        </div>
+        <button type="button" onclick="closeProjectModal()" aria-label="Close modal" class="w-9 h-9 rounded-full border border-line flex items-center justify-center text-muted hover:text-ink hover:border-ink transition-colors cursor-pointer shrink-0">
+          ×
+        </button>
+      </div>
+
+      <div class="mt-6 space-y-5 text-sm leading-relaxed">
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">The Brief</h4>
+          <p id="modal-brief" class="text-muted"></p>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Design Decisions &amp; Execution</h4>
+          <p id="modal-execution" class="text-muted"></p>
+        </div>
+        <div class="bg-canvas border border-line rounded-xl p-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-cobalt mb-1.5">Critique Notes (Human vs. AI Standard)</h4>
+          <p id="modal-critique" class="text-ink"></p>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-2">Deliverables &amp; Tools</h4>
+          <div id="modal-tools" class="flex flex-wrap gap-2 text-xs font-medium"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Confirmation -->
+  <div id="toast" class="px-4 py-2.5 rounded-lg bg-ink text-white text-sm font-medium shadow-lg">
+    Email copied!
+  </div>
+
+  <script>
+    /* =====================================================================
+       CASE STUDY DATA
+    ===================================================================== */
+    const PROJECTS = {
+      az: {
+        tag: "Brand & Social Media Graphics • 2026",
+        title: "AZ Furniture — Brand & Social Media Graphics",
+        brief:
+          "AZ Furniture needed clean, scroll-stopping social media and business profile graphics created from raw client briefs and product photography to communicate craftsmanship and trust across digital platforms.",
+        execution:
+          "Using Figma and Canva, I established a clear typographic hierarchy pairing bold editorial headlines with structured breathing room around each furniture photo. Warm neutral palettes were balanced with crisp spacing so the product remains the focal point.",
+        critique:
+          "Unlike generic AI-generated furniture promos that distort joinery, overuse lens flares, or crowd typography over key product lines, these assets preserve accurate product geometry, intentional negative space, and brand-consistent text legibility.",
+        tools: ["Figma", "Canva", "Social Media Graphics", "Profile Branding", "Typography Hierarchy"]
+      },
+      easylife: {
+        tag: "Visual Identity & Digital Assets • 2026",
+        title: "Easy Life Furniture & Carpentry — Visual Identity",
+        brief:
+          "Create a unified, recognizable visual identity system for social media platforms and business profiles that showcases bespoke wardrobes, dining sets, and carpentry services consistently.",
+        execution:
+          "Built reusable modular layout templates with disciplined grid alignment, consistent color tokens, and structured product framing so new carpentry projects can be published quickly without losing brand cohesion.",
+        critique:
+          "Automated design outputs frequently drift in logo placement, icon stroke weight, and margin ratios from post to post. A human-authored layout system enforces repeatable alignment and cohesive tone across every touchpoint.",
+        tools: ["Figma", "Canva", "Layout Systems", "Business Branding", "Visual Critique"]
+      },
+      softrays: {
+        tag: "Web Development Internship (SIWES) • Jun–Aug 2025",
+        title: "Responsive Web Interfaces — Softrays Information Technology",
+        brief:
+          "Build responsive, accessible web interfaces translating design requirements into working browser layouts, then collaborate with colleagues to test, debug, and optimize performance.",
+        execution:
+          "Implemented semantic HTML5, modern CSS3 responsive layouts, and interactive JavaScript logic. Tested across screen sizes to eliminate overflow, broken spacing, and awkward mobile stacking.",
+        critique:
+          "Working directly in code sharpens visual critique—highlighting exact breakpoint behavior, contrast ratios, and DOM hierarchy issues that static AI mockups often overlook.",
+        tools: ["HTML5", "CSS3", "JavaScript", "Responsive Web Design", "Testing & Debugging"]
+      }
+    };
+
+    function openProjectModal(key) {
+      const data = PROJECTS[key];
+      if (!data) return;
+      document.getElementById("modal-tag").textContent = data.tag;
+      document.getElementById("modal-title").textContent = data.title;
+      document.getElementById("modal-brief").textContent = data.brief;
+      document.getElementById("modal-execution").textContent = data.execution;
+      document.getElementById("modal-critique").textContent = data.critique;
+      document.getElementById("modal-tools").innerHTML = data.tools
+        .map(t => `<span class="px-2.5 py-1 rounded-md bg-canvas border border-line text-ink">${t}</span>`)
+        .join("");
+
+      document.getElementById("project-modal").classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeProjectModal() {
+      document.getElementById("project-modal").classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    function closeModalOnBackdrop(event) {
+      if (event.target.id === "project-modal") {
+        closeProjectModal();
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeProjectModal();
+    });
+
+    /* =====================================================================
+       TOAST & ONE-CLICK EMAIL COPY
+    ===================================================================== */
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2400);
+    }
+
+    function copyEmail() {
+      const email = "basitogunbayo662@gmail.com";
+      const area = document.createElement("textarea");
+      area.value = email;
+      area.setAttribute("readonly", "");
+      area.style.position = "absolute";
+      area.style.left = "-9999px";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+        showToast("Copied: " + email);
+      } catch (err) {
+        showToast("Email: " + email);
+      }
+      document.body.removeChild(area);
+    }
+
+    /* =====================================================================
+       DOWNLOAD SELF-CONTAINED HTML
+    ===================================================================== */
+    function downloadPortfolioHTML() {
+      const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "index.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Downloaded index.html!");
+    }
+  </script>
+
+</body></html>
