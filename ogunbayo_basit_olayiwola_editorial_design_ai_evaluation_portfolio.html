@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ogunbayo Basit Olayiwola — Graphic and Product Designer | Software Engineer | AI Data Annotator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#FAFAFA',
+            ink: '#111111',
+            muted: '#52525B',
+            line: '#E5E5E5',
+            cobalt: '#1D4ED8',
+            'cobalt-dark': '#1E40AF',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FAFAFA;
+      color: #111111;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .editorial-serif {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 100;
+      transform: translateY(140%);
+      opacity: 0;
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    }
+    #toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink antialiased selection:bg-cobalt selection:text-white">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-50 bg-canvas/95 backdrop-blur-md border-b border-line">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="#top" class="font-bold text-base sm:text-lg tracking-tight text-ink shrink-0">
+        Ogunbayo Basit Olayiwola<span class="text-cobalt">.</span>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-7 text-sm font-medium text-muted">
+        <a href="#work" class="hover:text-ink transition-colors">Work</a>
+        <a href="#critique" class="hover:text-ink transition-colors">Critique Approach</a>
+        <a href="#experience" class="hover:text-ink transition-colors">Experience</a>
+        <a href="#skills" class="hover:text-ink transition-colors">Skills</a>
+        <a href="#contact" class="hover:text-ink transition-colors">Contact</a>
+      </nav>
+
+      <button
+        type="button"
+        onclick="copyEmail()"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-ink text-white text-xs sm:text-sm font-medium hover:bg-cobalt transition-colors cursor-pointer shrink-0"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+        </svg>
+        <span>Copy Email</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- Hero Section -->
+    <section class="max-w-6xl mx-auto px-5 sm:px-8 pt-14 sm:pt-24 pb-14 sm:pb-20 border-b border-line">
+      <div class="max-w-4xl">
+        <p class="text-xs sm:text-sm font-semibold tracking-wide text-cobalt mb-5">
+          Graphic and Product Designer | Software Engineer | AI Data Annotator &mdash; Kwara, Nigeria
+        </p>
+
+        <h1 class="editorial-serif text-4xl sm:text-6xl font-semibold leading-[1.08] tracking-tight text-ink">
+          Graphic &amp; Product Designer with an AI Evaluator&rsquo;s Eye.
+        </h1>
+
+        <p class="mt-5 text-lg sm:text-xl text-muted leading-relaxed max-w-2xl">
+          Crafting brand-ready social media and business graphics from client briefs while rigorously auditing layout, typography, and visual quality for AI systems.
+        </p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-3.5">
+          <a
+            href="#work"
+            class="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-cobalt text-white text-sm font-semibold hover:bg-cobalt-dark transition-colors shadow-sm"
+          >
+            View Selected Work
+          </a>
+          <button
+            type="button"
+            onclick="copyEmail()"
+            class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-white text-ink border border-line text-sm font-semibold hover:border-ink transition-colors cursor-pointer"
+          >
+            Copy Email
+          </button>
+        </div>
+
+        <div class="mt-14 pt-8 border-t border-line grid grid-cols-2 sm:grid-cols-4 gap-6 text-sm">
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">Candidate</div>
+            <div class="font-semibold text-ink">Ogunbayo Basit Olayiwola</div>
+            <div class="text-muted text-xs mt-0.5">Kwara, Nigeria</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">Design Tools</div>
+            <div class="font-semibold text-ink">Figma &amp; Canva</div>
+            <div class="text-muted text-xs mt-0.5">Layout, Typography &amp; Critique</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">Education</div>
+            <div class="font-semibold text-ink">B.Sc. (Ed.) Computer Science</div>
+            <div class="text-muted text-xs mt-0.5">CGPA 4.16 / 5.0</div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-muted mb-1">AI Data &amp; QA</div>
+            <div class="font-semibold text-ink">2023 &ndash; Present</div>
+            <div class="text-muted text-xs mt-0.5">Rubrics &amp; Output Evaluation</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Selected Work / Case Studies -->
+    <section id="work" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="mb-12">
+        <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Selected Work</p>
+        <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">Case Studies</h2>
+        <p class="text-sm sm:text-base text-muted mt-2 max-w-2xl">
+          Each project documents the brief, design decisions, critique notes, and deliverables directly on the page.
+        </p>
+      </div>
+
+      <div class="space-y-14">
+
+        <!-- Project 1: AZ Furniture -->
+        <article class="bg-white border border-line rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 pb-5 border-b border-line">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-1">Project 01</p>
+              <h3 class="editorial-serif text-2xl sm:text-3xl font-semibold text-ink">
+                AZ Furniture &mdash; Brand &amp; Social Media Graphics
+              </h3>
+            </div>
+            <span class="text-sm font-medium text-muted">Freelance | Remote, 2026</span>
+          </div>
+
+          <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <figure class="space-y-2">
+              <div class="aspect-[4/5] rounded-xl border border-line bg-canvas overflow-hidden flex items-center justify-center">
+                <img
+                  src="images/az-1.webp"
+                  alt="AZ Furniture Elevated Brand Flyer 9:16"
+                  class="w-full h-full object-cover"
+                  onerror="handleImageFallback(this, 'images/az-1.webp', 'Elevated Brand Flyer (9:16)')"
+                />
+              </div>
+              <figcaption class="text-xs text-muted font-medium">Elevated Brand Flyer (9:16)</figcaption>
+            </figure>
+
+            <figure class="space-y-2">
+              <div class="aspect-[4/5] rounded-xl border border-line bg-canvas overflow-hidden flex items-center justify-center">
+                <img
+                  src="images/az-2.webp"
+                  alt="AZ Furniture Modern Living and Woodwork Showcase 4:5"
+                  class="w-full h-full object-cover"
+                  onerror="handleImageFallback(this, 'images/az-2.webp', 'Modern Living & Woodwork Showcase (4:5)')"
+                />
+              </div>
+              <figcaption class="text-xs text-muted font-medium">Modern Living &amp; Woodwork Showcase (4:5)</figcaption>
+            </figure>
+
+            <figure class="space-y-2">
+              <div class="aspect-[4/5] rounded-xl border border-line bg-canvas overflow-hidden flex items-center justify-center">
+                <img
+                  src="images/az-3.webp"
+                  alt="AZ Furniture Custom Bedroom and Wardrobe Solutions 1:1"
+                  class="w-full h-full object-cover"
+                  onerror="handleImageFallback(this, 'images/az-3.webp', 'Custom Bedroom & Wardrobe Solutions (1:1)')"
+                />
+              </div>
+              <figcaption class="text-xs text-muted font-medium">Custom Bedroom &amp; Wardrobe Solutions (1:1)</figcaption>
+            </figure>
+          </div>
+
+          <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm leading-relaxed">
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Brief</h4>
+              <p class="text-muted">Designed high-impact social media and promotional flyers from client briefs and existing product photos for an Abeokuta-based custom furniture business to drive WhatsApp and phone inquiries.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Design Decisions</h4>
+              <p class="text-muted">Paired a high-contrast black and warm amber palette with clean editorial hierarchy, structured product photo grids, and prominent contact CTAs tailored for mobile story and feed viewing.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-cobalt mb-1.5">Critique Notes</h4>
+              <p class="text-ink">Balanced tight vertical margins against clear readability for mobile viewers, ensuring logo proportions, spacing, and typography stay crisp across 9:16, 4:5, and 1:1 aspect ratios.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Deliverables &amp; Tools</h4>
+              <p class="text-muted">Vertical story flyer, social feed showcase graphics, bedroom &amp; wardrobe promotional posts. Tools: Figma, Canva.</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Project 2: Easy Life Furniture and Carpentry -->
+        <article class="bg-white border border-line rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 pb-5 border-b border-line">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-1">Project 02</p>
+              <h3 class="editorial-serif text-2xl sm:text-3xl font-semibold text-ink">
+                Easy Life Furniture and Carpentry &mdash; Social Media Graphics &amp; Profile Branding
+              </h3>
+            </div>
+            <span class="text-sm font-medium text-muted">Freelance | Remote, 2026</span>
+          </div>
+
+          <div class="mt-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <figure class="md:col-span-5 space-y-2">
+              <div class="aspect-[4/5] rounded-xl border border-line bg-canvas overflow-hidden flex items-center justify-center">
+                <img
+                  src="images/easylife-1.webp"
+                  alt="Easy Life Furniture and Carpentry Handcrafted Quality Showcase 4:5"
+                  class="w-full h-full object-cover"
+                  onerror="handleImageFallback(this, 'images/easylife-1.webp', 'Handcrafted Quality Showcase (4:5)')"
+                />
+              </div>
+              <figcaption class="text-xs text-muted font-medium">Handcrafted Quality Showcase (4:5)</figcaption>
+            </figure>
+
+            <div class="md:col-span-7 grid grid-cols-1 gap-4 text-sm leading-relaxed">
+              <div class="p-4 rounded-xl bg-canvas border border-line">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Brief</h4>
+                <p class="text-muted">Created clean social media graphics and profile branding assets from client briefs and product photos to communicate handcrafted solid-timber quality and generate customer quote requests.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-canvas border border-line">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Design Decisions</h4>
+                <p class="text-muted">Used warm cream and deep espresso tones with classic editorial serif headings, subtle pill badges for key selling points, and balanced multi-photo framing to highlight craftsmanship clearly.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-canvas border border-line">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-cobalt mb-1.5">Critique Notes</h4>
+                <p class="text-ink">Prioritized breathing room, visual alignment between headline and photo grid, and unmistakable contact details so viewers grasp the value proposition within two seconds.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-canvas border border-line">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Deliverables &amp; Tools</h4>
+                <p class="text-muted">Social media promotional graphics and profile picture branding. Tools: Figma, Canva.</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Project 3: Responsive Web Interfaces -->
+        <article class="bg-white border border-line rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 pb-5 border-b border-line">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-1">Project 03</p>
+              <h3 class="editorial-serif text-2xl sm:text-3xl font-semibold text-ink">
+                Responsive Web Interfaces &mdash; Softrays Information Technology
+              </h3>
+            </div>
+            <span class="text-sm font-medium text-muted">SIWES Intern, June&ndash;August 2025</span>
+          </div>
+
+          <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm leading-relaxed">
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Brief</h4>
+              <p class="text-muted">Built responsive web interfaces during my industrial attachment, translating layout requirements into working front-end pages ready for testing and team review.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Design Decisions</h4>
+              <p class="text-muted">Implemented clean semantic HTML5, responsive CSS3 layouts, and interactive JavaScript behaviors to maintain visual consistency across desktop and mobile screen sizes.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-cobalt mb-1.5">Critique Notes</h4>
+              <p class="text-ink">Collaborated with colleagues to test, debug, and optimize UI states, spotting spacing mismatches, broken flows, and layout bugs before final release.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-line">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Deliverables &amp; Tools</h4>
+              <p class="text-muted">Responsive front-end web interfaces and QA debugging notes. Tools: HTML5, CSS3, JavaScript, VS Code.</p>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- AI Design Critique & Evaluation Framework -->
+    <section id="critique" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="max-w-2xl mb-12">
+        <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Critique Approach</p>
+        <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">
+          AI Design Critique &amp; Evaluation Framework
+        </h2>
+        <p class="text-sm sm:text-base text-muted mt-3 leading-relaxed">
+          A repeatable four-part rubric for evaluating AI-generated assets against real human creative briefs.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-semibold tracking-wider text-cobalt mb-2.5">01 &mdash; SPATIAL STRUCTURE</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Layout &amp; Grid Alignment</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Checking visual hierarchy, margins, balance, and spacing consistency against real-world mobile and feed formats.
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-semibold tracking-wider text-cobalt mb-2.5">02 &mdash; HIERARCHY &amp; LEGIBILITY</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Typography &amp; Readability</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Auditing font pairing, line-height, contrast ratios, and text legibility at actual viewing sizes.
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-semibold tracking-wider text-cobalt mb-2.5">03 &mdash; INTENT &amp; IDENTITY</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Brief Fidelity &amp; Brand Consistency</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Verifying whether every element serves the client brief, preserves brand colors, and accurately reflects product details.
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 sm:p-7">
+          <div class="text-xs font-semibold tracking-wider text-cobalt mb-2.5">04 &mdash; REPEATABLE QA</div>
+          <h3 class="text-lg font-bold text-ink mb-2">Structured Rubric Documentation</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Writing clear, actionable feedback that pinpoints exact errors and separates intentional human design choices from AI artifacts.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Skills Matrix -->
+    <section id="skills" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="mb-12">
+        <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Capabilities</p>
+        <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">Core Skills</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Design</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Graphic Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Product Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Social Media Graphics</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Business Branding Graphics</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Layout and Typography</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Visual Critique</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Figma</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Canva</span>
+          </div>
+        </div>
+
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Software Development</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">HTML5</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">CSS3</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">JavaScript</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Responsive Web Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Testing and Debugging</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Software Planning</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">System Design</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">VS Code</span>
+          </div>
+        </div>
+
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Quality Assurance &amp; AI Evaluation</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">AI Output Evaluation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Content Validation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Annotation Quality Control</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Error Detection</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Guideline Compliance</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Written Feedback</span>
+          </div>
+        </div>
+
+        <div class="border-t-2 border-ink pt-5">
+          <h3 class="text-base font-bold text-ink mb-3">Data &amp; Video Review</h3>
+          <div class="flex flex-wrap gap-2 text-xs font-medium">
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Video Annotation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Image Annotation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Audio Evaluation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Action Timing &amp; Boundary Verification</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Left/Right Hand Identification</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Caption Review &amp; Atomicity Validation</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">SPSS</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">HubSpot CRM</span>
+            <span class="px-3 py-1.5 rounded-md bg-white border border-line">Microsoft Excel</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Professional Experience Timeline -->
+    <section id="experience" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="mb-12">
+        <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Track Record</p>
+        <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold text-ink">Professional Experience</h2>
+      </div>
+
+      <div class="divide-y divide-line border-t border-b border-line">
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2026 &ndash; Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Graphic and Product Designer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Designed social media and business graphics for furniture businesses, including AZ Furniture and Easy Life Furniture and Carpentry, from client briefs and product photos.</li>
+              <li>Produced social media assets and profile branding using Figma and Canva.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2024 &ndash; Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Video Annotator / Video Data Reviewer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Reviewed and validated model-generated video annotations for accuracy, consistency, and guideline compliance.</li>
+              <li>Verified action timing, corrected misaligned boundaries, evaluated hand and object interactions, confirmed left/right hand identification, and validated caption atomicity.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2023 &ndash; Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Data Annotation and Quality Reviewer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Annotated and reviewed image, video, audio, and text datasets for AI training.</li>
+              <li>Performed quality assurance checks and applied structured annotation rubrics across multiple AI data projects.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">2023 &ndash; Present</div>
+            <div class="text-xs text-muted mt-0.5">Freelance | Remote</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Audio Evaluation and Transcription Reviewer</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Reviewed transcription outputs for accuracy, clarity, and formatting consistency.</li>
+              <li>Evaluated structured datasets and corrected annotation inconsistencies on deadline.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <div class="text-sm font-semibold text-ink">June 2025 &ndash; August 2025</div>
+            <div class="text-xs text-muted mt-0.5">Softrays Information Technology</div>
+          </div>
+          <div class="md:col-span-8">
+            <h3 class="text-base sm:text-lg font-bold text-ink">Web Development Intern (SIWES)</h3>
+            <ul class="mt-2.5 space-y-1.5 text-sm text-muted list-disc pl-4 leading-relaxed">
+              <li>Built responsive web interfaces with HTML5, CSS3, and JavaScript.</li>
+              <li>Collaborated with colleagues to test, debug, and optimize web applications.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Education, Certifications & Awards -->
+    <section class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 border-b border-line">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Education &amp; Honors</p>
+          <h2 class="editorial-serif text-3xl font-semibold text-ink mb-6">Education &amp; Awards</h2>
+
+          <div class="bg-white border border-line rounded-xl p-6 mb-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-bold text-ink">B.Sc. (Ed.) Computer Science</h3>
+              <span class="text-xs font-medium text-cobalt">August 2026</span>
+            </div>
+            <p class="text-sm text-muted mt-1">University of Ilorin, Ilorin, Nigeria</p>
+            <p class="text-sm font-medium text-ink mt-2">Second Class Honours (Upper Division) &bull; CGPA 4.16 / 5.0</p>
+          </div>
+
+          <div class="bg-white border border-line rounded-xl p-6 space-y-3 text-sm">
+            <div>
+              <div class="font-bold text-ink">A.G. Leventis (Egba) Scholarship Award</div>
+              <div class="text-xs text-muted">2025&ndash;2026</div>
+            </div>
+            <div class="border-t border-line pt-3">
+              <div class="font-bold text-ink">Chairman, Independent Student Electoral Commission (ISEC), AEMTS</div>
+              <div class="text-xs text-muted">2025&ndash;2026</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-cobalt mb-2">Credentials</p>
+          <h2 class="editorial-serif text-3xl font-semibold text-ink mb-6">Certifications &amp; Training</h2>
+
+          <ul class="space-y-3 text-sm">
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">Graphic and Product Design Certification, Figma and Canva</span>
+              <span class="text-xs text-muted shrink-0">2026</span>
+            </li>
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">Web Development Certificate, Softrays Information Technology</span>
+              <span class="text-xs text-muted shrink-0">June 2025</span>
+            </li>
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">Software Development Training (planning &amp; system design), Digital Skill Up Africa</span>
+              <span class="text-xs text-muted shrink-0">November 2025</span>
+            </li>
+            <li class="bg-white border border-line rounded-xl p-4 flex items-start justify-between gap-4">
+              <span class="font-semibold text-ink">HubSpot CRM Technical Practice: Ticketing and Contact Management</span>
+              <span class="text-xs text-muted shrink-0">November 2026</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact Footer -->
+    <footer id="contact" class="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
+      <div class="bg-ink text-white rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <div class="max-w-xl">
+          <p class="text-xs font-semibold uppercase tracking-widest text-blue-300 mb-3">Contact</p>
+          <h2 class="editorial-serif text-3xl sm:text-4xl font-semibold">
+            Ogunbayo Basit Olayiwola
+          </h2>
+          <p class="text-sm text-zinc-300 mt-3">
+            Available for graphic design briefs, visual critique, software development, and remote AI evaluation projects. &bull; Kwara, Nigeria
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-3 shrink-0 text-sm">
+          <button
+            type="button"
+            onclick="copyEmail()"
+            class="inline-flex items-center justify-between gap-4 px-5 py-3.5 rounded-lg bg-cobalt hover:bg-cobalt-dark text-white font-semibold transition-colors cursor-pointer"
+          >
+            <span>basitogunbayo662@gmail.com</span>
+            <span class="text-xs bg-white/15 px-2 py-0.5 rounded">Copy</span>
+          </button>
+          <div class="px-5 py-3 rounded-lg border border-white/15 text-zinc-200 font-medium">
+            +234 901 471 6009
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted">
+        <span>&copy; 2026 Ogunbayo Basit Olayiwola. All rights reserved.</span>
+        <span>Kwara, Nigeria</span>
+      </div>
+    </footer>
+
+  </main>
+
+  <div id="toast" class="px-4 py-2.5 rounded-lg bg-ink text-white text-sm font-medium shadow-lg">
+    Email copied!
+  </div>
+
+  <script>
+    function handleImageFallback(imgEl, pathLabel, titleLabel) {
+      const parent = imgEl.parentElement;
+      if (!parent) return;
+      parent.innerHTML =
+        '<div class="w-full h-full flex flex-col items-center justify-center p-5 text-center border border-dashed border-zinc-300 rounded-xl bg-zinc-50 text-zinc-500">' +
+        '<svg class="w-7 h-7 mb-2 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' +
+        '<circle cx="8.5" cy="8.5" r="1.5"></circle>' +
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 21"></path>' +
+        '</svg>' +
+        '<span class="text-xs font-semibold text-zinc-700">' + titleLabel + '</span>' +
+        '<span class="text-[11px] text-zinc-500 mt-1">Upload ' + pathLabel + '</span>' +
+        '</div>';
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2400);
+    }
+
+    function copyEmail() {
+      const email = 'basitogunbayo662@gmail.com';
+      const area = document.createElement('textarea');
+      area.value = email;
+      area.setAttribute('readonly', '');
+      area.style.position = 'absolute';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied: ' + email);
+      } catch (err) {
+        showToast('Email: ' + email);
+      }
+      document.body.removeChild(area);
+    }
+  </script>
+</body>
+</html>
